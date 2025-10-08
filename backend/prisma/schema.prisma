@@ -1,0 +1,176 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users table
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  favorites Favorite[]
+  subscriptions Subscription[]
+
+  @@map("users")
+}
+
+// Developers table
+model Developer {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  website     String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  apartments Apartment[]
+  sources    ParsingSource[]
+
+  @@map("developers")
+}
+
+// Districts table
+model District {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  shortName String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  apartments Apartment[]
+
+  @@map("districts")
+}
+
+// Apartments table
+model Apartment {
+  id             String   @id @default(cuid())
+  complexName    String
+  rooms          Int
+  area           Float
+  completionYear Int
+  price          Int
+  isNew          Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Foreign keys
+  developerId String
+  districtId  String
+
+  // Relations
+  developer Developer
+  district  District
+  favorites Favorite[]
+  sources   ApartmentSource[]
+
+  @@map("apartments")
+}
+
+// Favorites table
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  apartmentId String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apartment Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, apartmentId])
+  @@map("favorites")
+}
+
+// Parsing sources table
+model ParsingSource {
+  id           String   @id @default(cuid())
+  name         String
+  url          String
+  isActive     Boolean  @default(true)
+  lastParsed   DateTime?
+  parseCount   Int      @default(0)
+  errorCount   Int      @default(0)
+  config       Json?    // Parsing configuration
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Foreign keys
+  developerId String
+
+  // Relations
+  developer   Developer
+  apartments  ApartmentSource[]
+
+  @@map("parsing_sources")
+}
+
+// Apartment sources junction table
+model ApartmentSource {
+  id         String   @id @default(cuid())
+  apartmentId String
+  sourceId   String
+  externalId String?  // External ID from source
+  createdAt  DateTime @default(now())
+
+  // Relations
+  apartment Apartment     @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+  source    ParsingSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([apartmentId, sourceId])
+  @@map("apartment_sources")
+}
+
+// Subscriptions table
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  filters   Json?    // User's filter preferences
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+// Parsing logs table
+model ParsingLog {
+  id        String   @id @default(cuid())
+  sourceId  String
+  status    String   // 'success', 'error', 'warning'
+  message   String
+  details   Json?    // Additional details
+  createdAt DateTime @default(now())
+
+  @@map("parsing_logs")
+}
+
+// System settings table
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  type      String   @default("string") // 'string', 'number', 'boolean', 'json'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_settings")
+}
